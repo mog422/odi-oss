@@ -1026,6 +1026,27 @@ static uint32_t mld_frame(uint8_t *f, uint8_t type)
 	return 86;
 }
 
+/* The IPv6 drop without the lease, as an EPON boot turns it on: its data
+ * path has the drops of the PON port in it already, and no snooper. */
+static void test_pon_drop6_epon_boot(void)
+{
+	boot_state();
+	set_reg(ODI_SW_MC_UNKNOWN_IP4_OFF, 0x10U);	/* as the data path of an EPON boot leaves them */
+	set_reg(ODI_SW_MC_UNKNOWN_IP6_OFF, 0x10U);
+	set_reg(ODI_SW_MC_UNKNOWN_CFG_OFF, 0x20U);
+	mc_pon_drop6_on();
+	CHECK(reg(ODI_SW_MC_UNKNOWN_CFG_OFF) == 0x1120U,
+	      "ff02::/16 and the solicited-node groups are reserved groups, flooded");
+	CHECK(reg(ODI_SW_MC_UNKNOWN_IP6_OFF) == 0x10U && reg(ODI_SW_MC_UNKNOWN_IP4_OFF) == 0x10U,
+	      "the drops of the PON port are as the data path set them");
+	CHECK(odi_switch_mcast_flags() == 0, "and no flag is held for it");
+	/* A lease on top of it, and its end: nothing of the boot is undone. */
+	CHECK(odi_switch_mcast_snoop_set(MLD_COPY | ODI_SW_MC_SNOOP_PON_DROP6) == 0, "MLD and its drop after it");
+	odi_switch_mcast_release();
+	CHECK(reg(ODI_SW_MC_UNKNOWN_CFG_OFF) == 0x1120U && reg(ODI_SW_MC_UNKNOWN_IP6_OFF) == 0x10U,
+	      "released: the drop and its exempt groups as the boot left them");
+}
+
 static void test_mld_send(void)
 {
 	uint8_t f[96];
@@ -1077,6 +1098,7 @@ int main(void)
 	test_teardown_failure_warns();
 	test_mld_trap();
 	test_pon_drop6();
+	test_pon_drop6_epon_boot();
 	test_mld_send();
 	test_trap_rule();
 	test_send();

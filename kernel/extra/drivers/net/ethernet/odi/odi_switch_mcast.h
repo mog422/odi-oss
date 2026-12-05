@@ -145,6 +145,17 @@
 int odi_switch_mcast_snoop_set(uint32_t flags);
 uint32_t odi_switch_mcast_flags(void);
 
+/* The IPv6 drop of the PON port as PON_DROP6 turns it on, without the
+ * lease: the link-scope groups ff02::/16 and the solicited-node groups are
+ * made reserved groups first, flooded whatever the drop says, then port 2
+ * drops the IPv6 multicast no row names. For an EPON boot, whose data path
+ * ends with that drop already and with no group exempt, and where nothing
+ * snoops: without the exempt groups no router advertisement and no
+ * neighbour solicitation reaches the host. The caller holds the switch
+ * lock.
+ */
+void mc_pon_drop6_on(void);
+
 /* Whether the IGMP copy is on, whether the MLD one is, and whether they
  * are a take (TRAP), for the RX hook (odi_omci.c): read without the switch
  * lock, from NAPI context. The hook marks a frame received while the take

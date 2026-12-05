@@ -245,6 +245,11 @@ bool odi_sw_pon_isolate = true;
  * Without it the bits are set again, the all-open reset value. Ports 2
  * and 3 share the word: one read-modify-write. Ingress from the UNIs is
  * untouched: the host reaches the CPU and the fibre.
+ *
+ * The same on an EPON boot. What the CPU takes from the fibre there, the
+ * MPCP and OAM frames, reaches it as OMCI does on a GPON boot, trapped and
+ * with the same reason, and a trap passes the mask: on an EPON line they
+ * went on arriving with it closed (docs/SWITCH.md#pon-port-isolation).
  */
 #define ODI_SW_PON_PORT			2U
 #define ODI_SW_CPU_PORT			3U

@@ -58,6 +58,7 @@ struct mips_sigaction {
  * clock_gettime64 here (o32 grew 403 in Linux 5.x), so the timespec is a pair
  * of 32-bit words: a 2038 problem, like the rest of this kernel ABI. */
 #define __NR_clock_gettime 4263
+#define __NR_clock_settime 4262
 #define CLOCK_REALTIME  0
 #define CLOCK_MONOTONIC 1
 #define __NR_mmap2  4210
@@ -266,6 +267,15 @@ static inline long sys_clock_gettime(int clk, long *sec, long *nsec)
 		*nsec = t.tv_nsec;
 	}
 	return rc;
+}
+
+/* The wall clock set (CLOCK_REALTIME): for the one daemon that is told the
+ * time by its line and has a stick without a clock of its own (oamd). */
+static inline long sys_clock_settime(int clk, long sec, long nsec)
+{
+	struct mips_timespec t = { sec, nsec };
+
+	return syscall3(__NR_clock_settime, clk, (long)&t, 0);
 }
 
 /* MIPS does not use the asm-generic direction bits in a request number:

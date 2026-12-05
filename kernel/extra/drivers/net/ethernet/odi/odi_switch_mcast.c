@@ -439,7 +439,7 @@ static void mc_pon_drop_off(void)
 				 MC_CFG_RSV6_SOLICITED)
 #define MC_CFG_RSV6_WANT	(MC_CFG_RSV6_FLOOD | MC_CFG_RSV6_LINK | MC_CFG_RSV6_SOLICITED)
 
-static void mc_pon_drop6_on(void)
+void mc_pon_drop6_on(void)
 {
 	uint32_t ip6 = odi_reg_read(ODI_SW_MC_UNKNOWN_IP6_OFF);
 	uint32_t cfg = odi_reg_read(ODI_SW_MC_UNKNOWN_CFG_OFF);

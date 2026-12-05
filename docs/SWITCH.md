@@ -2136,6 +2136,11 @@ With the lease held (`odi_switch_mcast.c`, `ODI_SW_IOC_MC_SNOOP`):
   PON port; the drop goes off before the reserved classes are put back as
   found, so no frame of theirs ever meets the drop alone
   (`test/odi_switch_mcast_test.c` checks the order).
+  An EPON boot turns the same drop on once, without igmpd and its lease
+  (`mc_pon_drop6_on()`, from the EPON boot init): the data path of such a
+  boot drops the multicast from the PON that no row names by itself, IPv4
+  and IPv6 alike, with no group exempt, and igmpd never runs there
+  ([`EPON.md`](EPON.md), "What is not there").
 
 - **The take.** When the OLT's profile asks for what the switch cannot do on
   its own (an upstream IGMP tag, a rate, the discard of joins outside its
@@ -2442,6 +2447,22 @@ with the step on. The trial checks it first (below), and
   after the platform settings it is applied at once, one register write,
   in either direction. The NIC layer below holds either way.
 
+On an EPON boot ([`EPON.md`](EPON.md)) the step is the same and leaves the
+same word. An EPON OLT registers the ONU with MPCP frames and manages it
+with OAM frames, and both reach the CPU as trapped frames from the PON
+port, with the reason the OMCI trap has on a GPON boot (246), so the open
+question above is asked of them as it is of OMCI: a mask that filtered
+that trap would leave the ONU deaf to its OLT. It does not. On a stick on
+an EPON line, its link up with the PON port's field still open toward the
+CPU (`0x003fdfff`), the word was written to `0x003fd807`: the OAM frames
+went on arriving, one a second, 449 copies of GATEs came through for a new
+record of the line, and nothing was deregistered. A boot with the mask
+closed from the first frame then registered as before: the REGISTER
+reached the CPU, the OLT provisioned the stick, and in the half hour it
+was watched nothing was deregistered and no frame from the fibre reached
+the CPU port but the trapped ones. `odi_switch.pon_isolate=N` is the way
+back there too.
+
 ### The kernel: frames from the PON port are dropped
 
 The CPU tag of every received frame carries the port it entered the switch
@@ -2467,6 +2488,17 @@ frame from the PON and costs nothing on an image that never snoops; an IGMP daem
 wanted the OLT's queries would need a hook for the PON port, which is a
 decision about this rule and not a detail of a daemon. There is no
 netfilter in this kernel, and only the driver knows the ingress port.
+
+On an EPON boot the frames a hook takes are other ones. `odi_omci.c`
+leaves the frames of reason 246 alone there (omcid does not run), and two
+hooks of `odi_epon.c`, in place from the `eponsw` step on, take the OAM
+frames, for `oamd`, and the GATE and REGISTER frames the driver reads.
+Everything else from the PON port is dropped here as on a GPON boot.
+`rx_pon` less `rx_pon_dropped` is then `oam_rx` + `oam_rx_dropped` +
+`gate_frames` + `register_frames` of `/proc/odi_epon/status`, and a frame
+the hooks saw and left is counted there too (`pon_rx_not_taken`,
+`mpcp_other_frames`). On a stick a day on a KT line the counts added up
+so, with those two at 0.
 
 ### Frames the stick sends
 
@@ -2576,6 +2608,9 @@ the port-move register, not on a measurement.
 - OMCI: the ONU in O5 with its services, and `/proc/odi_omci`
   `frames_delivered` and `replies_sent_to_pon` growing together.
 - The host still reaches the web UI, ssh and the exporter.
+- On an EPON boot: the same two words, `/proc/odi_omci` delivers nothing,
+  and the counts of `/proc/odi_nic` add up with those of
+  `/proc/odi_epon/status` as said above, with `pon_rx_not_taken` 0.
 
 `test/odi_pon_isolation_test.c` starts from the words a stick reads,
 checks the words the platform step leaves, asks a forwarding model where

@@ -570,7 +570,10 @@ In order:
    `rootfs/skeleton/etc/config_default_hs.xml`), and `flash set PON_MODE 1`
    puts it back. Setting `PON_DETECT_ENABLE` to 0 stops the rewrite but not
    the detector; a stick still on the factory placeholder serial never runs
-   it. Our image is GPON only and never rewrites the PON type.
+   it. Our image never rewrites the PON type, and a 2 the stock firmware
+   left in the store does not make it an EPON ONU: that takes the odi-only
+   `EPON_MAC_ADDR` as well (`docs/EPON.md`), and without it the boot log
+   says once that `PON_MODE` is 2 and the boot is GPON.
    [`docs/kb/rtl9601-pondetect-pon-mode-rewrite.md`](kb/rtl9601-pondetect-pon-mode-rewrite.md).
 5. **Rebooting every 120 s?** `confirm-arp` left on a stick whose host no longer
    answers at the address in it holds the confirmation back on every boot; remove it
@@ -1170,7 +1173,7 @@ read at boot unless stated. rcS paths are
 | `omci-identity.on` | `src/omci/respond/omcid.h` (`CFG_REPORT_SWITCH`), `cfgstore.c` | omcid reports the OLT identity keys (`OMCI_SW_VER1/2`, `GPON_ONU_MODEL`, ...); `apply.sh omci` | absent: built-in values | prod |
 | `breadcrumbs.on` | `rcS.dev` | boot crumbs to `breadcrumbs`, `trial-diag.txt`, a 30 s heartbeat to the kernel log (its soft-lockup and hung-task writes change nothing on 6.18, `docs/BOOT.md`) | absent | dev |
 | `confirm-arp` | `rcS.dev`, `dev_confirm_ok()`; `nv commit` (`src/nv/commit.c`); `slot-state.sh` | the file holds one IPv4 address: confirm the watchdog only after an ARP reply from it; **resets every 120 s if the host stops answering**; `nv commit` refuses while it exists (`--force`) and the login banner names it | absent, empty or not an IPv4 address: confirm unconditionally | dev |
-| `odi.conf` | `etc/scripts/flash` (`ODI_KEYS`), written by `flash set`; `ODI_LASER_UNVERIFIED` is read by `pon_step_laser()` | odi-only keys: `SYSLOG_SERVER`, `NTP_SERVER`, `ONU_HW_VERSION`, `ONU_VENDOR_ID`, `OMCI_UNKNOWN_ME_OK`, `OMCI_FIXED_ME`, `OMCI_PRIVATE_ME`, `OMCI_VEIP`, `OMCI_POTS_PORTS`, `OMCI_POTS_SLOT_ID`, `OMCI_VOIP_LINE_REPORT`, `OLT_SW_DOWNLOAD`, `OMCI_ACCEPT_REBOOT`, `OMCI_UNI_LOCK`, `VLAN_EAPOL_UNTAGGED`, `OMCI_MCAST_VID`, `OMCI_TCONT_ALLOC_UNSET`, `OMCI_GEM_US_RATE`, `HOST_AUTONEG`, `HOST_SERDES`, `IGMP_SNOOPING`, `IGMP_PON_DROP`, `MLD_SNOOPING`, `GPON_DYING_GASP`, `GPON_KEEP_DISABLE`, `GPON_MCAST_DROP`, `SFP_HOST_DDM`, `HOST_PAUSE`, `SVLAN_TPID_8100`, `LAN_ROUTES`, `MGMT_VLAN`, `MGMT_VLAN_ADDR`, `ODI_DEVICE_NAME`, `DNS_SERVERS`, `ODI_LASER_UNVERIFIED` (`docs/SETTINGS.md`); `ODI_LASER_UNVERIFIED=1` lights the laser on an unvalidated laser driver | absent: none set | prod |
+| `odi.conf` | `etc/scripts/flash` (`ODI_KEYS`), written by `flash set`; `ODI_LASER_UNVERIFIED` is read by `pon_step_laser()` | the odi-only keys, the ones in `ODI_KEYS`: `docs/SETTINGS.md` ("Odi-only keys") names them all, and `test/flash_test.sh` holds that list and `ODI_KEYS` to each other; `ODI_LASER_UNVERIFIED=1` lights the laser on an unvalidated laser driver | absent: none set | prod |
 | `confd.auth`, `confd/`, `dropbear.d/authorized_keys` | confd (odi-ui); dropbear via `svc-dropbear.sh` (`-D`) | UI credential, UI overrides, root SSH keys | admin/admin; image assets; none | prod |
 
 State files, not switches: `seedrng/` (entropy seed, rcS),

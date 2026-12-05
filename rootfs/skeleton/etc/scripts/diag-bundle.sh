@@ -146,7 +146,7 @@ SECRET_WORDS="PASS PWD PSK SECRET TOKEN KEY COMMUNITY CRED"
 # of the ELAN MAC or a date and a counter, so it names the unit as the MAC
 # does. A value that is only zeros and at most one other digit, the factory
 # default, is not an identity and is left as it is.
-IDENT_KEYS="GPON_SN ELAN_MAC_ADDR LOID LOID_OLD HW_SERIAL_NO"
+IDENT_KEYS="GPON_SN ELAN_MAC_ADDR EPON_MAC_ADDR LOID LOID_OLD HW_SERIAL_NO"
 # More keys that hold a MAC of the stick, which the config store writes
 # without a fixed spelling: MacAddr (the WAN entry, the base MAC plus one,
 # twelve hex digits run together), macAddr (each EPON_LLID_TBL entry, the
@@ -350,6 +350,11 @@ printf '%s\n' "gpon get onu-state" "gpon get alarm-status" "gpon get flows" \
 	timeout "$STEP_TIMEOUT_S" diag > "$b/pon/diag.txt" 2>&1
 manifest "$?" "$(size_of "$b/pon/diag.txt")" pon/diag.txt
 grab pon/odi_omci.txt /proc/odi_omci
+# The EPON side (docs/EPON.md): the kernel's view always, oamd's on an EPON
+# boot only. Both show the MAC address of the link, which is masked with
+# the other MACs below.
+grab pon/odi_epon.txt /proc/odi_epon/status
+grab pon/oamd.txt /var/run/oamd.status
 
 # The PLOAM ring prints ten bytes of each message body. Withheld always:
 # Password (us 0x02) and Encryption_Key (us 0x05). Withheld unless --full,

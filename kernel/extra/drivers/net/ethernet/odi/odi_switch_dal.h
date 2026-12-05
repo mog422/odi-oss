@@ -303,6 +303,13 @@ void odi_sw_ponq_queue_add(uint32_t t, uint32_t lq, uint32_t pq, int wfq,
  */
 void odi_sw_ponq_queue_del(uint32_t t, uint32_t lq, uint32_t pq);
 
+/* Drains physical queue pq by itself: what it holds is dropped, the
+ * scheduler is not touched. The EPON side uses it for the queue of the
+ * dying gasp frame (odi_epon_hw.h). 0, or -ETIMEDOUT when the drain never
+ * finished (a warning is logged).
+ */
+int odi_sw_ponq_queue_drain(uint32_t pq);
+
 /* cmd 25, upstream side: the flow's GEM port (US_GEM_PORT_MAP), its valid
  * bit (PON_SIDVALID), its queue (PON_SID2QID), and the global PBO
  * thresholds for nflows upstream data flows (PON_SID_GLB_TH, the ON then
@@ -609,6 +616,12 @@ struct odi_replay_blob;	/* odi_replay_blob.h */
  * applied to it (docs/SWITCH.md#module-load-replay).
  */
 void odi_switch_init_modload(const struct odi_replay_blob *table);
+
+/* The platform settings of an EPON boot, and the flood mask that follows
+ * its data-path replay (odi_switch_epon_boot_init(), odi_switch.c).
+ */
+void odi_switch_init_platform_epon(void);
+void odi_switch_init_epon_flood(void);
 
 /* --- odi_switch_mib.c ----------------------------------------------------- */
 

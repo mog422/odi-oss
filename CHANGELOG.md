@@ -5,6 +5,134 @@ listed here.
 
 ## Unreleased
 
+- EPON, experimental and opt-in: with the stock `PON_MODE` set to 2 **and**
+  the new odi-only `EPON_MAC_ADDR=<mac>`, the stick boots as an EPON ONU
+  (IEEE 802.3ah 1G EPON), as the stock firmware does when its `PON_MODE`
+  is 2. `EPON_MAC_ADDR` is the address the link registers with: a key of
+  its own, because a line is often bound to the address of the operator's
+  ONT and the stock `ELAN_MAC_ADDR` cannot be changed alone. `flash set`
+  takes only an address for it and the diagnostics bundle masks it. It is
+  covered by host tests and by an emulation of the stock bring-up, and
+  **it has come up on two lines**: on a KT line (an OLT that speaks TK
+  and KT OAM) and on an LG U+ line (an OLT that speaks TK OAM) the stick
+  registers, is provisioned by the OLT and passes traffic. No OLT that
+  speaks CTC has been tried. [`docs/EPON.md`](docs/EPON.md) has what it
+  does, what it leaves out and what to send when you try it.
+  - Kernel: the EPON verbs of `/proc/odi_init`, the EPON MAC bring-up
+    replayed from a new table (`/lib/firmware/odi/epon_init.bin`,
+    recorded by running the stock kernel's switch code under an
+    emulator), registration, FEC, churning keys, and OAM frames to and
+    from userland over the existing netlink socket. `/proc/odi_epon/` has
+    the state of the link (`status`), a record of the first second of
+    every link (`gates`), the MPCP clock against the kernel's (`clock`)
+    and the registers (`reg`). Each REGISTER of the OLT has a line in
+    the kernel log, with the address it is sent to and the OLT's own. A boot is one PON kind: after the mode set
+    of one, the verbs of the other are refused. An EPON boot
+    keeps both layers a GPON boot has between the fibre and the CPU: the
+    isolation mask of the PON port is closed toward the CPU, which the
+    trapped MPCP and OAM frames pass (measured on the line), and the
+    kernel drops every other frame from the fibre (`docs/SWITCH.md`, "PON
+    port isolation").
+  - Userland: `oamd`, the OAM daemon (`src/epon`): 802.3 clause 57 OAM
+    discovery and the organisation extensions an OLT manages an ONU
+    through, each a file in `src/epon/oui/`. CTC, versions 0x01 to 0x30:
+    identity and capabilities, LOID authentication (the stock `LOID` and
+    `LOID_PASSWD`), FEC, churning, the laser off for a time, loopback. TK
+    and KT, as the ONT of a KT line answers them: every attribute, action
+    and leaf it has, and the event of its idle-reboot window (its
+    status event, an optical power alarm, is not sent; a TK set of an
+    object and nothing in it is answered with the object, where that ONT
+    is silent, because an OLT was seen to reset an ONU that is; and the
+    queues an OLT writes with TK action `09/0093` are kept, set nowhere,
+    and read back by action `09/0094` in a set, because that OLT asks for
+    them first and writes and resets when it gets none). And four smaller
+    ones that have met no OLT yet: PMC and Dasan as that ONT answers
+    them, GCOM and Cortina as the stock firmware does.
+    An OAMPDU goes to one extension, by its OUI: where the stock `OUI`
+    key, which names the OUI CTC answers to, holds the OUI of another of
+    them (KT's AA:AA:AA on a stick set up for a KT line), that one
+    answers and CTC keeps 11:11:11.
+  - Multicast from the PON that no row of the switch names is dropped on
+    an EPON boot, as the stock firmware's data path sets it, and nothing
+    snoops to add rows, so multicast streams do not reach the host; the
+    IPv6 link-scope and solicited-node groups are flooded past that drop,
+    without which router advertisements and neighbour discovery never
+    reached the host and IPv6 did not come up (`docs/EPON.md`, "What is
+    not there").
+  - **Nothing an OLT sets on the data path is applied.** The VLAN mode of
+    the port, rate limits, classification, multicast control and the rest
+    are acknowledged, kept and read back, and the port stays a
+    transparent bridge, as on a stock stick with its factory settings.
+    What the OLT asked for is told in words: a line in the log (`OLT set,
+    not applied: ...`) when a setting is new or changes (a classification
+    rule of a TK OLT with its clauses: field, operator and value), and the list in
+    `oamd -s` (`olt_set`), which also shows the VLAN the OLT expects, for
+    the host to tag. Nothing the OLT sends takes the host port down; a
+    Reset ONU is refused unless the new `EPON_ACCEPT_REBOOT` allows it
+    (the reset action of a TK OLT is answered and reboots with `1` only;
+    no such reboot before 60 s of uptime, so that an OLT cannot reset
+    the stick into safe mode; with `3` a reset is answered with the link
+    alone, which is dropped and registers again a few seconds later
+    while the stick stays up, for an OLT that resets an ONU to make its
+    settings take and waits for it to leave); a firmware image is received and
+    dropped, never written. `OLT_SW_DOWNLOAD` governs that for every
+    download an OLT starts, GPON and EPON alike: the default receives and
+    discards it, `reject` refuses it, and the new `keep` saves a TK OLT's
+    push to `/tmp` to study what version it wants; nothing of a received
+    image is ever run. One
+    set is carried out, on a
+    stick that needs it: the time a KT OLT sets (a7/001c) becomes the
+    clock of the stick when that clock is not set (the stick has no clock
+    that survives a boot, and without an NTP server it can reach it stays
+    in 1970), told as `OLT set, applied: ...`; a clock that is set is
+    left alone. A request without an answer is counted, kept in
+    `oamd -s` and logged, and `/etc/config/oamd.trace` logs the whole
+    exchange, so a line that does not come up says what it asked for.
+  - More new odi-only keys, none set by default (`docs/SETTINGS.md`):
+    `EPON_DYING_GASP=1` and `EPON_DATA_HOLD=1`, both experimental (the
+    dying gasp frame queued for the MAC; the upstream data flows closed
+    until a TK OLT enables traffic), and `EPON_OAM_OUI`,
+    `EPON_OAM_VENDOR_INFO`, `EPON_OAM_CONFIG`, `EPON_TK_FW_VER`,
+    `EPON_TK_OUI`, `EPON_TK_PRODUCT`, `EPON_TK_CHIP` and `EPON_TK_NAME`,
+    which set what the stick says it is in OAM discovery and in the TK
+    information answer. The three in the middle take bytes as they go into
+    that answer (its OUI, its two product numbers, the eight bytes about
+    the chip it ends with); without them it says what the stock firmware
+    holds there. A value of these keys that is not the hex digits the key
+    takes is told in the log when `oamd` starts.
+  - The TK extension now also answers the software download a TK OLT
+    starts (opcodes 0a to 0c): an OLT that will not provision an ONU whose
+    firmware number is not the one it wants pushes an image over OAM and
+    was seen to reset the ONU when the push went unanswered. The existing
+    `OLT_SW_DOWNLOAD` key governs it as it does the CTC, Dasan and OMCI
+    downloads: the default takes the push to its end (every block
+    acknowledged with the number of the next one), counts it
+    (`tk_sw_frames`, `tk_sw_blocks`, `tk_sw_bytes`, `tk_sw_images` in
+    `oamd -s`), tells its start and its end in the log and drops it;
+    `reject` leaves the frames unanswered; and the new value `keep`
+    saves the image to `/tmp/epon-tk-sw.img` to study what version the OLT
+    wants. Nothing of a received image is ever run, and the exchange is
+    read off a wire, not a document, so another OLT may want it
+    otherwise.
+  - Boot: `rcS.pon` runs the EPON step list on such a boot, `svc-oamd.sh`
+    (a new inittab entry) starts `oamd`, and `omcid` and `igmpd` do not
+    start and are not registered with the watchdog. New
+    `/etc/scripts/pon-mode.sh` prints which PON the next boot is, and
+    `/etc/init.d/services` stops and starts `oamd`. The diagnostics
+    bundle collects `/proc/odi_epon/status` and `/var/run/oamd.status`;
+    the web UI and the exporter are separate projects and show the GPON
+    state, which never activates on an EPON boot.
+  - **A GPON stick is not affected, also one whose store holds `PON_MODE`
+    2**: the stock firmware writes that 2 by itself on a line it cannot
+    sync on, which is why the second key is required. Such a boot stays
+    GPON and says so once in the boot log. Without both keys no EPON code
+    runs, and a GPON boot executes the same commands and writes the same
+    registers as before.
+  - Tests: `test/epon_*_test.sh` and the tests of the EPON table and
+    driver in `make test-host`, `make test-epon` (`oamd` under qemu) and
+    an `epon` set in `make test-rcs`. `make lint` no longer takes the last
+    byte of an OUI written with colons (00:0C:D5) for a plan id.
+
 - Diagnostics bundle: the module date code (A0h bytes 84-91) and the check byte
   at 95 are blanked in `module/a0.txt` with the module serial. The docs and the
   bundle README now say that the ONU-ID, the Alloc-IDs, the ranging delay and
